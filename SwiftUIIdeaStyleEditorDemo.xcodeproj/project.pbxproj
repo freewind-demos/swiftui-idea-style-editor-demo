@@ -1,0 +1,410 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1010D0EF8DF5A0E6C5D695F3 /* KeymapStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D8AEF7C3CF183052915A78C /* KeymapStore.swift */; };
+		2117F2846DF3F38733D81325 /* CodeSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = 238E02FAE8F5DFAE2F333CA0 /* CodeSample.swift */; };
+		28F3E05B81C44E50ECDC7B27 /* TreeSitterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D686D2FA1A02AF43D32B7D83 /* TreeSitterEngine.swift */; };
+		3433C6C5C0C13FCA3D4BE816 /* SwiftTreeSitter in Frameworks */ = {isa = PBXBuildFile; productRef = E962826C7856DADDE5360E0A /* SwiftTreeSitter */; };
+		3B78DFB96AF33B7D4415708A /* KeymapModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090A0AFCCE28758E0F99C823 /* KeymapModels.swift */; };
+		716FA9AF42A62F37275FC6DD /* AppMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90A99D8C7D359FBDC6BE763A /* AppMain.swift */; };
+		90F7E9AAEDCCCE2E45A2B9AC /* EditorCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08CF803125C4CDD7161ED9A5 /* EditorCommand.swift */; };
+		9477096E9912B08DCE457D70 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20D7D95E4ABE5EC8FE974B8D /* ContentView.swift */; };
+		AE9D8FD0B3D3F2E04436E10E /* EditorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2652C86445A6EFD6F384BAD4 /* EditorState.swift */; };
+		B4D6A1C1240CA7036CC8FD11 /* KeymapSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D063802F5CC25484672795A1 /* KeymapSettingsView.swift */; };
+		C9B5F81FEF93BA46016C9C5C /* TextEditingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 498C03873B5D5834658C5079 /* TextEditingEngine.swift */; };
+		DC6DF828EF41DEFBB0B3C71F /* TreeSitterSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 23AADFAF998F04AF7CA4423B /* TreeSitterSwift */; };
+		DD557C6CD1AB258F99AA2E88 /* IdeaEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30CE14D49E276FEB0382986E /* IdeaEditorView.swift */; };
+		F2B6B721A045883A2316AE73 /* ShortcutMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC040C52633BBEB3D61430F1 /* ShortcutMonitorView.swift */; };
+		F4924694DBB16F76C6CB29E3 /* STTextView in Frameworks */ = {isa = PBXBuildFile; productRef = A02C007AEB2632844DAA7702 /* STTextView */; };
+		F58052BCA9A37FA612EACF7D /* SearchBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6ADE77929AC2D6F6DCEB1D4 /* SearchBarView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		08CF803125C4CDD7161ED9A5 /* EditorCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorCommand.swift; sourceTree = "<group>"; };
+		090A0AFCCE28758E0F99C823 /* KeymapModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeymapModels.swift; sourceTree = "<group>"; };
+		20D7D95E4ABE5EC8FE974B8D /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		238E02FAE8F5DFAE2F333CA0 /* CodeSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeSample.swift; sourceTree = "<group>"; };
+		2652C86445A6EFD6F384BAD4 /* EditorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorState.swift; sourceTree = "<group>"; };
+		30CE14D49E276FEB0382986E /* IdeaEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdeaEditorView.swift; sourceTree = "<group>"; };
+		498C03873B5D5834658C5079 /* TextEditingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextEditingEngine.swift; sourceTree = "<group>"; };
+		6D8AEF7C3CF183052915A78C /* KeymapStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeymapStore.swift; sourceTree = "<group>"; };
+		827A5B8A1C551D400E4A4A4E /* SwiftUIIdeaStyleEditorDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftUIIdeaStyleEditorDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		90A99D8C7D359FBDC6BE763A /* AppMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMain.swift; sourceTree = "<group>"; };
+		AC040C52633BBEB3D61430F1 /* ShortcutMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutMonitorView.swift; sourceTree = "<group>"; };
+		C6ADE77929AC2D6F6DCEB1D4 /* SearchBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchBarView.swift; sourceTree = "<group>"; };
+		D063802F5CC25484672795A1 /* KeymapSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeymapSettingsView.swift; sourceTree = "<group>"; };
+		D686D2FA1A02AF43D32B7D83 /* TreeSitterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreeSitterEngine.swift; sourceTree = "<group>"; };
+		DD0A7CCEF0C9CB9FA936FA23 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		22CB9E2F5E2D432C58462204 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F4924694DBB16F76C6CB29E3 /* STTextView in Frameworks */,
+				3433C6C5C0C13FCA3D4BE816 /* SwiftTreeSitter in Frameworks */,
+				DC6DF828EF41DEFBB0B3C71F /* TreeSitterSwift in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4F3D91EAA53FB6461619D745 = {
+			isa = PBXGroup;
+			children = (
+				BF1F13C0AB1EB2E2AFDD84A9 /* Sources */,
+				7E297E477D69CC054CF72D0E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7E297E477D69CC054CF72D0E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				827A5B8A1C551D400E4A4A4E /* SwiftUIIdeaStyleEditorDemo.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BF1F13C0AB1EB2E2AFDD84A9 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				90A99D8C7D359FBDC6BE763A /* AppMain.swift */,
+				238E02FAE8F5DFAE2F333CA0 /* CodeSample.swift */,
+				20D7D95E4ABE5EC8FE974B8D /* ContentView.swift */,
+				08CF803125C4CDD7161ED9A5 /* EditorCommand.swift */,
+				2652C86445A6EFD6F384BAD4 /* EditorState.swift */,
+				30CE14D49E276FEB0382986E /* IdeaEditorView.swift */,
+				DD0A7CCEF0C9CB9FA936FA23 /* Info.plist */,
+				090A0AFCCE28758E0F99C823 /* KeymapModels.swift */,
+				D063802F5CC25484672795A1 /* KeymapSettingsView.swift */,
+				6D8AEF7C3CF183052915A78C /* KeymapStore.swift */,
+				C6ADE77929AC2D6F6DCEB1D4 /* SearchBarView.swift */,
+				AC040C52633BBEB3D61430F1 /* ShortcutMonitorView.swift */,
+				498C03873B5D5834658C5079 /* TextEditingEngine.swift */,
+				D686D2FA1A02AF43D32B7D83 /* TreeSitterEngine.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9C1C7C9D9047233F72E1611E /* SwiftUIIdeaStyleEditorDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 25EE3C34C2FC18AC309370F5 /* Build configuration list for PBXNativeTarget "SwiftUIIdeaStyleEditorDemo" */;
+			buildPhases = (
+				89592DF51669ACADE91321E3 /* Sources */,
+				22CB9E2F5E2D432C58462204 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SwiftUIIdeaStyleEditorDemo;
+			packageProductDependencies = (
+				A02C007AEB2632844DAA7702 /* STTextView */,
+				E962826C7856DADDE5360E0A /* SwiftTreeSitter */,
+				23AADFAF998F04AF7CA4423B /* TreeSitterSwift */,
+			);
+			productName = SwiftUIIdeaStyleEditorDemo;
+			productReference = 827A5B8A1C551D400E4A4A4E /* SwiftUIIdeaStyleEditorDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0641EE82A7AD76F298D33BBD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					9C1C7C9D9047233F72E1611E = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 31601A9FF35BE6A24AFF28C9 /* Build configuration list for PBXProject "SwiftUIIdeaStyleEditorDemo" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4F3D91EAA53FB6461619D745;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				EA757759C305FB72E3D599B8 /* XCRemoteSwiftPackageReference "STTextView" */,
+				8E529D97622F5BDBD09E4260 /* XCRemoteSwiftPackageReference "swift-tree-sitter" */,
+				924E6F86DE4D9D9A696D0056 /* XCRemoteSwiftPackageReference "tree-sitter-swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7E297E477D69CC054CF72D0E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9C1C7C9D9047233F72E1611E /* SwiftUIIdeaStyleEditorDemo */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		89592DF51669ACADE91321E3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				716FA9AF42A62F37275FC6DD /* AppMain.swift in Sources */,
+				2117F2846DF3F38733D81325 /* CodeSample.swift in Sources */,
+				9477096E9912B08DCE457D70 /* ContentView.swift in Sources */,
+				90F7E9AAEDCCCE2E45A2B9AC /* EditorCommand.swift in Sources */,
+				AE9D8FD0B3D3F2E04436E10E /* EditorState.swift in Sources */,
+				DD557C6CD1AB258F99AA2E88 /* IdeaEditorView.swift in Sources */,
+				3B78DFB96AF33B7D4415708A /* KeymapModels.swift in Sources */,
+				B4D6A1C1240CA7036CC8FD11 /* KeymapSettingsView.swift in Sources */,
+				1010D0EF8DF5A0E6C5D695F3 /* KeymapStore.swift in Sources */,
+				F58052BCA9A37FA612EACF7D /* SearchBarView.swift in Sources */,
+				F2B6B721A045883A2316AE73 /* ShortcutMonitorView.swift in Sources */,
+				C9B5F81FEF93BA46016C9C5C /* TextEditingEngine.swift in Sources */,
+				28F3E05B81C44E50ECDC7B27 /* TreeSitterEngine.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0D7909ECFEB83A81C3E9F4ED /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		3D6EFDB7FD7C1C557A0C5F70 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		7850FC06CC1D3FF492F55844 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Sources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.freewind.SwiftUIIdeaStyleEditorDemo;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		8545BE11C89E2892CC909E79 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Sources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.freewind.SwiftUIIdeaStyleEditorDemo;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		25EE3C34C2FC18AC309370F5 /* Build configuration list for PBXNativeTarget "SwiftUIIdeaStyleEditorDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8545BE11C89E2892CC909E79 /* Debug */,
+				7850FC06CC1D3FF492F55844 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		31601A9FF35BE6A24AFF28C9 /* Build configuration list for PBXProject "SwiftUIIdeaStyleEditorDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0D7909ECFEB83A81C3E9F4ED /* Debug */,
+				3D6EFDB7FD7C1C557A0C5F70 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8E529D97622F5BDBD09E4260 /* XCRemoteSwiftPackageReference "swift-tree-sitter" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/tree-sitter/swift-tree-sitter.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.9.0;
+			};
+		};
+		924E6F86DE4D9D9A696D0056 /* XCRemoteSwiftPackageReference "tree-sitter-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/alex-pinkus/tree-sitter-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = "0.7.4-with-generated-files";
+			};
+		};
+		EA757759C305FB72E3D599B8 /* XCRemoteSwiftPackageReference "STTextView" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/krzyzanowskim/STTextView.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.3.10;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		23AADFAF998F04AF7CA4423B /* TreeSitterSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 924E6F86DE4D9D9A696D0056 /* XCRemoteSwiftPackageReference "tree-sitter-swift" */;
+			productName = TreeSitterSwift;
+		};
+		A02C007AEB2632844DAA7702 /* STTextView */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EA757759C305FB72E3D599B8 /* XCRemoteSwiftPackageReference "STTextView" */;
+			productName = STTextView;
+		};
+		E962826C7856DADDE5360E0A /* SwiftTreeSitter */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8E529D97622F5BDBD09E4260 /* XCRemoteSwiftPackageReference "swift-tree-sitter" */;
+			productName = SwiftTreeSitter;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0641EE82A7AD76F298D33BBD /* Project object */;
+}

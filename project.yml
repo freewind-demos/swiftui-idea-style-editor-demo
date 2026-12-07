@@ -1,0 +1,52 @@
+# XcodeGen 工程配置文件：纯原生 SwiftUI + STTextView + SwiftTreeSitter IDEA 风格编辑器
+name: SwiftUIIdeaStyleEditorDemo
+options:
+  bundleIdPrefix: com.freewind
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  # 原生 TextKit 2 编辑器视图（支持多光标、行号、渲染属性）
+  STTextView:
+    url: https://github.com/krzyzanowskim/STTextView.git
+    from: "2.3.10"
+  # Tree-sitter Swift 绑定库
+  SwiftTreeSitter:
+    url: https://github.com/tree-sitter/swift-tree-sitter.git
+    from: "0.9.0"
+  # 带预生成 C 解析器与 highlights.scm 的 Swift 语法包
+  TreeSitterSwift:
+    url: https://github.com/alex-pinkus/tree-sitter-swift.git
+    exactVersion: "0.7.4-with-generated-files"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+targets:
+  SwiftUIIdeaStyleEditorDemo:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: STTextView
+        product: STTextView
+      - package: SwiftTreeSitter
+        product: SwiftTreeSitter
+      - package: TreeSitterSwift
+        product: TreeSitterSwift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.freewind.SwiftUIIdeaStyleEditorDemo
+        INFOPLIST_FILE: Sources/Info.plist
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+    productName: SwiftUIIdeaStyleEditorDemo
+schemes:
+  SwiftUIIdeaStyleEditorDemo:
+    build:
+      targets:
+        SwiftUIIdeaStyleEditorDemo: all
+    run:
+      config: Debug
