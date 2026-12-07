@@ -176,6 +176,16 @@ final class EditorState: ObservableObject {
             return
         }
 
+        // 若延迟到达的原生选区通知仍与状态机当前选区一致，说明源于自身程序化布局/滚动，不清空可逆状态栈
+        let viewRanges = IdeaEditorView.readRanges(from: textView)
+        let length = (text as NSString).length
+        let currentRanges = TextEditingEngine.normalizeSelections(selections, limit: length).map(\.orderedNSRange)
+        if viewRanges.count == currentRanges.count,
+           zip(viewRanges, currentRanges).allSatisfy({ NSEqualRanges($0.0, $0.1) })
+        {
+            return
+        }
+
         resetTransientStacks()
         refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: true)
     }

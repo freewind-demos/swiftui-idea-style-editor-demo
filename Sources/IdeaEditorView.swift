@@ -151,8 +151,15 @@ struct IdeaEditorView: NSViewRepresentable {
                 return
             }
 
-            Task { @MainActor in
-                editorState.handleNativeTextDidChange(in: textView)
+            // 在主线程时同步调度，确保 isProgrammaticUpdate 作用域能准确屏蔽程序化修改回调
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    editorState.handleNativeTextDidChange(in: textView)
+                }
+            } else {
+                Task { @MainActor in
+                    editorState.handleNativeTextDidChange(in: textView)
+                }
             }
         }
 
@@ -161,8 +168,15 @@ struct IdeaEditorView: NSViewRepresentable {
                 return
             }
 
-            Task { @MainActor in
-                editorState.handleNativeSelectionDidChange(in: textView)
+            // 同步校验程序化更新标记，防止列光标锚点在连续 Cmd/Ctrl 操作间被异步 Task 误清零
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    editorState.handleNativeSelectionDidChange(in: textView)
+                }
+            } else {
+                Task { @MainActor in
+                    editorState.handleNativeSelectionDidChange(in: textView)
+                }
             }
         }
     }

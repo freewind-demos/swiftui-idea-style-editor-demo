@@ -467,4 +467,39 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(editorState.text, "beta\ndelta")
         XCTAssertEqual(editorState.selections.count, 2)
     }
+
+    func testConsecutiveCloneCaretBelowSupportsMoreThanTwoCursorsWithDelegateAttached() async throws {
+        let editorState = EditorState()
+        let scrollView = STTextView.scrollableTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let textView = try XCTUnwrap(scrollView.documentView as? STTextView)
+        let coordinator = IdeaEditorView.Coordinator(editorState: editorState)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = scrollView
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(textView)
+
+        textView.text = "line1\nline2\nline3\nline4\nline5\nline6"
+        textView.textDelegate = coordinator
+        editorState.attach(textView: textView)
+        IdeaEditorView.applySelections([.collapsed(2)], to: textView)
+        editorState.handleNativeSelectionDidChange(in: textView)
+
+        // 模拟多次经由 runloop 间隔触发向下扩展列光标（> 2 个）
+        for expected in 2...5 {
+            editorState.execute(.cloneCaretBelow)
+            try await Task.sleep(nanoseconds: 30_000_000)
+            XCTAssertEqual(editorState.cursorCount, expected)
+            XCTAssertEqual(editorState.selections.count, expected)
+            XCTAssertEqual(IdeaEditorView.readRanges(from: textView).count, expected)
+        }
+
+        // 确认 STTextLayoutManager 已记录全部 5 个独立插入点选区（无 2 光标上限）
+        XCTAssertEqual(textView.textLayoutManager.insertionPointSelections.count, 5)
+    }
 }
