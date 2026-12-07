@@ -179,5 +179,64 @@ struct IdeaEditorView: NSViewRepresentable {
                 }
             }
         }
+
+        // 提供自绘多光标指示器，规避 macOS 系统 NSTextInsertionIndicator 仅显示至多 2 个光标的限制
+        func textViewInsertionPointView(_ textView: STTextView, frame: CGRect) -> (any STInsertionPointIndicatorProtocol)? {
+            MultiCursorInsertionIndicator(frame: frame)
+        }
+    }
+}
+
+// 轻量自绘光标竖线视图：不依赖系统 NSTextInsertionIndicator 单/双光标上限，支持任意数量多光标同步闪烁
+private final class MultiCursorInsertionIndicator: NSView, STInsertionPointIndicatorProtocol {
+    private var blinkTimer: Timer?
+
+    var insertionPointColor: NSColor = .controlAccentColor {
+        didSet {
+            layer?.backgroundColor = insertionPointColor.cgColor
+        }
+    }
+
+    override init(frame frameRect: CGRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.backgroundColor = insertionPointColor.cgColor
+        layer?.cornerRadius = 1
+        autoresizingMask = [.width, .height]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    deinit {
+        blinkTimer?.invalidate()
+    }
+
+    override var isFlipped: Bool {
+        true
+    }
+
+    func blinkStart() {
+        isHidden = false
+        blinkTimer?.invalidate()
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.53, repeats: true) { [weak self] _ in
+            self?.isHidden.toggle()
+        }
+    }
+
+    func blinkStop() {
+        blinkTimer?.invalidate()
+        blinkTimer = nil
+        isHidden = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        effectiveAppearance.performAsCurrentDrawingAppearance { [weak self] in
+            guard let self else { return }
+            self.layer?.backgroundColor = self.insertionPointColor.cgColor
+        }
     }
 }
