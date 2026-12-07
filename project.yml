@@ -17,6 +17,34 @@ packages:
   TreeSitterSwift:
     url: https://github.com/alex-pinkus/tree-sitter-swift.git
     exactVersion: "0.7.4-with-generated-files"
+  # 官方 TypeScript / TSX Tree-sitter 语法包
+  TreeSitterTypeScript:
+    url: https://github.com/tree-sitter/tree-sitter-typescript.git
+    from: "0.23.2"
+  # 官方 JavaScript Tree-sitter 语法包（TypeScript 查询复用 JS 基础规则；0.23.1 显式声明 scanner.c）
+  TreeSitterJavaScript:
+    url: https://github.com/tree-sitter/tree-sitter-javascript.git
+    exactVersion: "0.23.1"
+  # 官方 Python Tree-sitter 语法包（0.23.6 显式声明 scanner.c）
+  TreeSitterPython:
+    url: https://github.com/tree-sitter/tree-sitter-python.git
+    exactVersion: "0.23.6"
+  # 官方 Go Tree-sitter 语法包
+  TreeSitterGo:
+    url: https://github.com/tree-sitter/tree-sitter-go.git
+    from: "0.25.0"
+  # 官方 Markdown & MarkdownInline Tree-sitter 语法包
+  TreeSitterMarkdown:
+    url: https://github.com/tree-sitter-grammars/tree-sitter-markdown.git
+    from: "0.5.4"
+  # 官方 Bash Tree-sitter 语法包（供 Markdown 围栏代码块注入使用）
+  TreeSitterBash:
+    url: https://github.com/tree-sitter/tree-sitter-bash.git
+    from: "0.25.0"
+  # 成熟 Swift 代码格式化库（零外部依赖）
+  SwiftFormat:
+    url: https://github.com/nicklockwood/SwiftFormat.git
+    from: "0.64.8"
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -34,6 +62,20 @@ targets:
         product: SwiftTreeSitter
       - package: TreeSitterSwift
         product: TreeSitterSwift
+      - package: TreeSitterTypeScript
+        product: TreeSitterTypeScript
+      - package: TreeSitterJavaScript
+        product: TreeSitterJavaScript
+      - package: TreeSitterPython
+        product: TreeSitterPython
+      - package: TreeSitterGo
+        product: TreeSitterGo
+      - package: TreeSitterMarkdown
+        product: TreeSitterMarkdown
+      - package: TreeSitterBash
+        product: TreeSitterBash
+      - package: SwiftFormat
+        product: SwiftFormat
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.freewind.SwiftUIIdeaStyleEditorDemo
@@ -43,10 +85,27 @@ targets:
         DEVELOPMENT_TEAM: ""
         ENABLE_HARDENED_RUNTIME: NO
     productName: SwiftUIIdeaStyleEditorDemo
+  SwiftUIIdeaStyleEditorDemoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: SwiftUIIdeaStyleEditorDemo
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SwiftUIIdeaStyleEditorDemo:
     build:
       targets:
         SwiftUIIdeaStyleEditorDemo: all
+        SwiftUIIdeaStyleEditorDemoTests: [test]
+    test:
+      targets:
+        - SwiftUIIdeaStyleEditorDemoTests
     run:
       config: Debug

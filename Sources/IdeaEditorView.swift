@@ -1,5 +1,5 @@
 // IdeaEditorView.swift
-// 将 STTextView 桥接到 SwiftUI，并负责多光标读写与 Tree-sitter/括号/匹配词的视觉渲染着色
+// 将 STTextView 桥接到 SwiftUI，支持多光标读写与语法着色/括号/全篇匹配/搜索高亮视觉渲染
 
 import AppKit
 import STTextView
@@ -43,8 +43,8 @@ struct IdeaEditorView: NSViewRepresentable {
         Coordinator(editorState: editorState)
     }
 
-    // 读取当前 STTextView 的全部多光标选区为 [NSRange]
-    static func readSelections(from textView: STTextView) -> [NSRange] {
+    // 读取当前 STTextView 的全部多光标选区为有序 [NSRange]
+    static func readRanges(from textView: STTextView) -> [NSRange] {
         let manager = textView.textContentManager
         let docStart = manager.documentRange.location
         let textLength = ((textView.text ?? "") as NSString).length
@@ -61,21 +61,22 @@ struct IdeaEditorView: NSViewRepresentable {
         return ranges.isEmpty ? [NSRange(location: 0, length: 0)] : ranges
     }
 
-    // 把多光标 [NSRange] 写回 STTextView 的 textLayoutManager.textSelections
-    static func applySelections(_ ranges: [NSRange], to textView: STTextView) {
+    // 把带方向多光标 [SelectionRange] 写回 STTextView 的 textLayoutManager.textSelections
+    static func applySelections(_ selections: [SelectionRange], to textView: STTextView) {
         let manager = textView.textContentManager
         let docStart = manager.documentRange.location
         let textLength = ((textView.text ?? "") as NSString).length
 
-        let textSelections: [NSTextSelection] = ranges.compactMap { rawRange in
-            let clamped = TextEditingEngine.clamp(rawRange, limit: textLength)
+        let textSelections: [NSTextSelection] = selections.compactMap { sel in
+            let clamped = TextEditingEngine.clamp(sel.orderedNSRange, limit: textLength)
             guard let start = manager.location(docStart, offsetBy: clamped.location),
                   let end = manager.location(start, offsetBy: clamped.length),
                   let textRange = NSTextRange(location: start, end: end)
             else {
                 return nil
             }
-            return NSTextSelection(range: textRange, affinity: .downstream, granularity: .character)
+            let affinity: NSTextSelection.Affinity = sel.active < sel.anchor ? .upstream : .downstream
+            return NSTextSelection(range: textRange, affinity: affinity, granularity: .character)
         }
 
         guard !textSelections.isEmpty else {
@@ -86,9 +87,10 @@ struct IdeaEditorView: NSViewRepresentable {
         textView.needsLayout = true
         textView.needsDisplay = true
 
-        // 确保主光标滚入可视区域
-        if let first = ranges.first {
-            textView.scrollRangeToVisible(first)
+        // 确保主光标（活动端）滚入可视区域
+        if let first = selections.first {
+            let activeOffset = TextEditingEngine.clampOffset(first.active, limit: textLength)
+            textView.scrollRangeToVisible(NSRange(location: activeOffset, length: 0))
         }
     }
 
@@ -107,41 +109,32 @@ struct IdeaEditorView: NSViewRepresentable {
         }
 
         let fullRange = NSRange(location: 0, length: fullLength)
-        // 先清空旧的渲染层属性，不影响文本数据与撤销栈
         textView.removeRenderingAttribute(.foregroundColor, range: fullRange)
         textView.removeRenderingAttribute(.backgroundColor, range: fullRange)
 
-        // 1. 语法高亮前景色
-        for span in syntaxSpans {
-            if span.range.location + span.range.length <= fullLength {
-                textView.addRenderingAttributes([.foregroundColor: span.color], range: span.range)
-            }
+        // 1. Tree-sitter 语法高亮前景色
+        for span in syntaxSpans where span.range.upperBound <= fullLength {
+            textView.addRenderingAttributes([.foregroundColor: span.category.nsColor], range: span.range)
         }
 
-        // 2. 选中文本全篇匹配浅底色
+        // 2. 选中文本/所在单词全篇匹配浅黄底色
         let occurrenceColor = NSColor.systemYellow.withAlphaComponent(0.22)
-        for range in occurrenceRanges {
-            if range.location + range.length <= fullLength {
-                textView.addRenderingAttributes([.backgroundColor: occurrenceColor], range: range)
-            }
+        for range in occurrenceRanges where range.upperBound <= fullLength {
+            textView.addRenderingAttributes([.backgroundColor: occurrenceColor], range: range)
         }
 
         // 3. 搜索面板所有匹配与当前焦点高亮
         let searchColor = NSColor.systemOrange.withAlphaComponent(0.26)
         let activeSearchColor = NSColor.systemOrange.withAlphaComponent(0.55)
-        for (index, range) in searchRanges.enumerated() {
-            if range.location + range.length <= fullLength {
-                let color = (index == activeSearchIndex) ? activeSearchColor : searchColor
-                textView.addRenderingAttributes([.backgroundColor: color], range: range)
-            }
+        for (index, range) in searchRanges.enumerated() where range.upperBound <= fullLength {
+            let color = (index == activeSearchIndex) ? activeSearchColor : searchColor
+            textView.addRenderingAttributes([.backgroundColor: color], range: range)
         }
 
         // 4. 光标处配对括号高亮
         let bracketColor = NSColor.systemTeal.withAlphaComponent(0.32)
-        for range in bracketHighlightRanges {
-            if range.location + range.length <= fullLength {
-                textView.addRenderingAttributes([.backgroundColor: bracketColor], range: range)
-            }
+        for range in bracketHighlightRanges where range.upperBound <= fullLength {
+            textView.addRenderingAttributes([.backgroundColor: bracketColor], range: range)
         }
     }
 

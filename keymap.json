@@ -1,0 +1,245 @@
+{
+  "bindings" : {
+    "cloneCaretAbove" : {
+      "keyCode" : 126,
+      "keyLabel" : "↑",
+      "modifiers" : [
+        "control",
+        "shift"
+      ]
+    },
+    "cloneCaretBelow" : {
+      "keyCode" : 125,
+      "keyLabel" : "↓",
+      "modifiers" : [
+        "control",
+        "shift"
+      ]
+    },
+    "collapseToSingleCursor" : {
+      "keyCode" : 53,
+      "keyLabel" : "⎋",
+      "modifiers" : [
+
+      ]
+    },
+    "deleteLine" : {
+      "keyCode" : 16,
+      "keyLabel" : "Y",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "duplicateLine" : {
+      "keyCode" : 2,
+      "keyLabel" : "D",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "expandSelection" : {
+      "keyCode" : 14,
+      "keyLabel" : "E",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "formatCode" : {
+      "keyCode" : 37,
+      "keyLabel" : "L",
+      "modifiers" : [
+        "option",
+        "command"
+      ]
+    },
+    "gotoLine" : {
+      "keyCode" : 5,
+      "keyLabel" : "G",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "insertLineAbove" : {
+      "keyCode" : 36,
+      "keyLabel" : "↩",
+      "modifiers" : [
+        "shift",
+        "command"
+      ]
+    },
+    "insertLineBelow" : {
+      "keyCode" : 36,
+      "keyLabel" : "↩",
+      "modifiers" : [
+        "shift"
+      ]
+    },
+    "joinLines" : {
+      "keyCode" : 38,
+      "keyLabel" : "J",
+      "modifiers" : [
+        "shift",
+        "command"
+      ]
+    },
+    "jumpToEnclosingOpenBracket" : {
+      "keyCode" : 33,
+      "keyLabel" : "[",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "jumpToInnerBracket" : {
+      "keyCode" : 33,
+      "keyLabel" : "[",
+      "modifiers" : [
+        "shift",
+        "command"
+      ]
+    },
+    "jumpToMatchingBracket" : {
+      "keyCode" : 30,
+      "keyLabel" : "]",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "moveLineDown" : {
+      "keyCode" : 125,
+      "keyLabel" : "↓",
+      "modifiers" : [
+        "option"
+      ]
+    },
+    "moveLineUp" : {
+      "keyCode" : 126,
+      "keyLabel" : "↑",
+      "modifiers" : [
+        "option"
+      ]
+    },
+    "moveToFileEnd" : {
+      "keyCode" : 125,
+      "keyLabel" : "↓",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "moveToFileStart" : {
+      "keyCode" : 126,
+      "keyLabel" : "↑",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "moveToLineEnd" : {
+      "keyCode" : 124,
+      "keyLabel" : "→",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "moveToLineStart" : {
+      "keyCode" : 123,
+      "keyLabel" : "←",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "moveWordLeft" : {
+      "keyCode" : 123,
+      "keyLabel" : "←",
+      "modifiers" : [
+        "option"
+      ]
+    },
+    "moveWordRight" : {
+      "keyCode" : 124,
+      "keyLabel" : "→",
+      "modifiers" : [
+        "option"
+      ]
+    },
+    "nextOutlineItem" : {
+      "keyCode" : 125,
+      "keyLabel" : "↓",
+      "modifiers" : [
+        "control"
+      ]
+    },
+    "openFind" : {
+      "keyCode" : 3,
+      "keyLabel" : "F",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "openReplace" : {
+      "keyCode" : 15,
+      "keyLabel" : "R",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "prevOutlineItem" : {
+      "keyCode" : 126,
+      "keyLabel" : "↑",
+      "modifiers" : [
+        "control"
+      ]
+    },
+    "selectAllOccurrences" : {
+      "keyCode" : 5,
+      "keyLabel" : "G",
+      "modifiers" : [
+        "control",
+        "command"
+      ]
+    },
+    "selectNextOccurrence" : {
+      "keyCode" : 5,
+      "keyLabel" : "G",
+      "modifiers" : [
+        "control"
+      ]
+    },
+    "showOutline" : {
+      "keyCode" : 111,
+      "keyLabel" : "F12",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "shrinkSelection" : {
+      "keyCode" : 14,
+      "keyLabel" : "E",
+      "modifiers" : [
+        "shift",
+        "command"
+      ]
+    },
+    "splitLine" : {
+      "keyCode" : 36,
+      "keyLabel" : "↩",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "toggleLineComment" : {
+      "keyCode" : 44,
+      "keyLabel" : "\/",
+      "modifiers" : [
+        "command"
+      ]
+    },
+    "unselectOccurrence" : {
+      "keyCode" : 5,
+      "keyLabel" : "G",
+      "modifiers" : [
+        "control",
+        "shift"
+      ]
+    }
+  },
+  "selectionModifier" : "shift"
+}

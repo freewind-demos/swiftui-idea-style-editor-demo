@@ -1,5 +1,5 @@
 // ShortcutMonitorView.swift
-// 本地 NSEvent.keyDown 拦截器：同时服务“快捷键录制模式”与“编辑器快捷键分发”，并避开中文输入法组合态
+// 本地 NSEvent.keyDown 拦截器：同时服务“快捷键录制模式”与能力裁剪后的 33 命令分发，并避开中文输入法组合态
 
 import AppKit
 import Carbon.HIToolbox
@@ -23,7 +23,6 @@ struct ShortcutMonitorView: NSViewRepresentable {
         // 1. 若正处于快捷键录制态，优先捕获一次真实按键写回 KeymapStore
         if let recordingCommand = editorState.recordingCommand {
             let mods = KeyModifier.normalize(event.modifierFlags)
-            // 单独按 Escape 时取消录制
             if event.keyCode == UInt16(kVK_Escape), mods.isEmpty {
                 editorState.recordingCommand = nil
                 return true
@@ -36,45 +35,67 @@ struct ShortcutMonitorView: NSViewRepresentable {
             return true
         }
 
-        // 2. 设置弹窗打开时不拦截界面快捷键
+        // 2. 独立快捷键设置弹窗打开时，放行界面原生键盘事件
         if editorState.isKeymapSheetPresented {
             return false
         }
 
-        // 3. 搜索框聚焦时按 Escape 关闭搜索栏
-        if editorState.isSearchBarVisible,
+        let mods = KeyModifier.normalize(event.modifierFlags)
+
+        // 3. 浮层上下文开启时，无修饰 Escape 优先关闭激活浮层
+        if editorState.activeOverlay != .none,
            event.keyCode == UInt16(kVK_Escape),
-           KeyModifier.normalize(event.modifierFlags).isEmpty
+           mods.isEmpty
         {
-            editorState.closeSearchBar()
+            editorState.closeActiveOverlay()
             return true
         }
 
-        guard let matchedCommand = editorState.keymapStore.match(event: event) else {
-            return false
-        }
+        // 4. 在当前语言能力允许的命令集合内做“精确优先 + 跳转选中控制符剥离”匹配
+        let activeCommands = editorState.activeCommands
+        if let matched = editorState.keymapStore.matchCommand(event: event, activeCommands: activeCommands) {
+            // 大纲弹窗开启时允许再次按 showOutline 关闭，其余导航键交由弹窗自身处理
+            if editorState.activeOverlay == .outline {
+                if matched.command == .showOutline {
+                    editorState.execute(.showOutline)
+                    return true
+                }
+                return false
+            }
 
-        // 面板级快捷键（查找/替换/设置）在窗口任意焦点下均可触发
-        if matchedCommand == .openFind || matchedCommand == .openReplace || matchedCommand == .openKeymap {
-            editorState.execute(matchedCommand)
+            // 面板级命令（查找 / 替换 / 跳转到行 / 显示大纲）在窗口任意焦点下均可触发
+            if !matched.command.requiresEditorFocus {
+                editorState.execute(matched.command, extendSelection: matched.extendSelection)
+                return true
+            }
+
+            // 其余编辑与导航命令要求 STTextView 为第一响应者且未处于输入法组合态
+            guard let textView = editorState.textView,
+                  textView.window?.firstResponder === textView,
+                  !textView.hasMarkedText()
+            else {
+                return false
+            }
+
+            // 单折叠光标且无浮层时，放行 Escape
+            if matched.command == .collapseToSingleCursor {
+                let hasSelection = editorState.selections.contains { !$0.isCollapsed }
+                if editorState.activeOverlay == .none && !hasSelection && editorState.selections.count <= 1 {
+                    return false
+                }
+            }
+
+            editorState.execute(matched.command, extendSelection: matched.extendSelection)
             return true
         }
 
-        // 4. 其余编辑命令要求 STTextView 是当前第一响应者，且未处于中文输入法 markedText 组合态
-        guard let textView = editorState.textView,
-              textView.window?.firstResponder === textView,
-              !textView.hasMarkedText()
-        else {
-            return false
+        // 5. 未被自定义命令占用的 Cmd+, 默认打开快捷键设置面板
+        if event.keyCode == UInt16(kVK_ANSI_Comma), mods == [.command] {
+            editorState.isKeymapSheetPresented = true
+            return true
         }
 
-        // 若单光标且没有打开查找条，放行 Escape
-        if matchedCommand == .collapseToSingleCursor, editorState.cursorCount <= 1 {
-            return false
-        }
-
-        editorState.execute(matchedCommand)
-        return true
+        return false
     }
 }
 

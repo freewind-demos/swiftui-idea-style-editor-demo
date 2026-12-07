@@ -2,9 +2,9 @@
 
 ## 简介
 
-这个 Demo 用纯原生技术栈 **`SwiftUI + STTextView + SwiftTreeSitter`**，实现一套带有 IntelliJ IDEA 交互习惯的 macOS 代码编辑器。
+这个 Demo 用纯原生技术栈 **`SwiftUI + STTextView + SwiftTreeSitter + SwiftFormat`**，实现与最新 React 版及 `keyshorts/spec` 对齐的 macOS IntelliJ IDEA 风格代码编辑器。
 
-包含行操作、可逆多光标列扩展、Tree-sitter 语法着色与 AST 扩缩选区、感知注释/字符串的括号跳转、选中文本全篇高亮、查找替换以及可录制快捷键面板。
+核心包含全量 **33 条**可定制 IDEA 快捷键、基于物理 `keyCode` 的精确匹配与“跳转时同时选中”修饰键叠加、**Swift / TypeScript / Python / Go / Markdown / 纯文本** 六模式切换与能力驱动命令裁剪、多语言 Tree-sitter 实时着色与结构大纲、AST 逐层扩缩选区、感知注释与字符串的可逆括号跳转、可逆列光标与多光标匹配、SwiftFormat 格式化、跳转到指定行（`row:col` 实时定位）、大纲筛选弹窗、区分大小写/全词查找替换，以及独立可复用的单条快捷键录制控件。
 
 ## 快速开始
 
@@ -18,37 +18,48 @@
 
 ```bash
 cd swiftui-idea-style-editor-demo
-./scripts/build.sh
+./scripts/build.sh debug
 open build/DerivedData/Build/Products/Debug/SwiftUIIdeaStyleEditorDemo.app
 ```
 
-也可以生成工程后在 Xcode 中打开：
+也可以生成 Release 产物或运行单元测试：
 
 ```bash
+./scripts/build.sh release
+open dist/SwiftUIIdeaStyleEditorDemo.app
+
+# 运行单元测试
 xcodegen generate
-open SwiftUIIdeaStyleEditorDemo.xcodeproj
+xcodebuild -project SwiftUIIdeaStyleEditorDemo.xcodeproj -scheme SwiftUIIdeaStyleEditorDemo -configuration Debug -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
 ```
 
 ## 注意事项
 
-- 按键监听直接基于物理 `keyCode` 与修饰键状态匹配，避免 macOS 按住 `Option` 时字符变形导致的漏匹配问题。
+- 按键监听直接基于物理 `keyCode` 与修饰键状态匹配，避免 macOS 按住 `Option` 键导致字符变形时的漏匹配问题。
+- 自定义快捷键配置不再写入 `UserDefaults` 或系统目录，而是直接持久化到本仓库根目录的 [`keymap.json`](keymap.json)（通过 `#filePath` 定位仓库根目录，即使通过 `open ...SwiftUIIdeaStyleEditorDemo.app` 启动也能准确读写）。
 - 中文等输入法处于组合态（`hasMarkedText()`）时会自动放行，不劫持候选词按键。
-- 本 Demo 专注编辑器内核与快捷键体系，不接入外部 LSP（如 `sourcekit-lsp`）。
+- `TreeSitterPython`（`0.23.6`）与 `TreeSitterJavaScript`（`0.23.1`）在 `project.yml` 中固定了显式声明 `scanner.c` 的版本，避免 Xcode SwiftPM 解析相对路径判断失效导致的外部扫描器符号缺失。
+- 代码格式化在 Swift 模式下调用成熟的 `SwiftFormat` 库；TypeScript / Go 使用括号感知的结构化缩进整理，Python / Markdown 使用空行与行尾空白规整，纯文本模式自动屏蔽注释/大纲/格式化命令。
 
 ## 教程
 
 1. **核心技术栈分工**
    - **`STTextView`**：承担原生 TextKit 2 排版、行号、当前行高亮、多光标绘制与非破坏性视觉着色（`addRenderingAttributes`）。
-   - **`SwiftTreeSitter` + `TreeSitterSwift`**：在 UTF-16 编码下增量/实时解析 Swift AST，提供语法高亮查询、AST 父节点链以及跳过注释/字符串后的精确括号匹配。
-   - **`TextEditingEngine`**：纯函数式处理多光标下的行导航、行编辑、可逆列光标区间计算与全篇匹配查找。
+   - **`SwiftTreeSitter` + 官方多语言语法包**：在 UTF-16 编码下实时解析 Swift、TypeScript（拼接 JS + TS queries）、Python、Go、Markdown（含 `MarkdownInline` 与围栏代码块 `includedRanges` 注入），配合 `ResolvingQueryMatchSequence` 评估查询谓词并用扫描线算法压平重叠高亮区间。
+   - **`SwiftFormat` + `CodeFormatter`**：为 Swift 提供完整的工业级格式化，并为其他语言提供结构化缩进与空白规整。
+   - **`TextEditingEngine`**：纯函数式处理全部 33 条命令对应的多光标行导航、Smart Home、行编辑、注释切换、可逆列光标、匹配项多光标与全篇查找（支持区分大小写与全词匹配）。
 
 2. **关键设计原理**
-   - **IDEA 风格可逆多光标**：在 `ColumnCaretAnchor` 中记录 `(anchorLine, headLine, column)`。从第 3 行往下加光标到第 4 行后，再按“向上增/收列光标”时，不是在第 2 行再加一个光标，而是把 `headLine` 从 4 收回 3；直到出现常规移动或鼠标点击才重置锚点。
-   - **Tree-sitter 扩大与缩小选区**：每次扩大选区时，先收集单词边界与 `descendant(in:)` 沿 `parent` 向上找到的全部 AST 节点范围，挑选严格更大的最小节点并把旧选区压入历史栈；缩小选区时直接出栈回退。
-   - **可录制快捷键面板**：通过 `NSEvent.addLocalMonitorForEvents(matching: .keyDown)` 在录制态捕获一次非纯修饰键并存入 `UserDefaults`，支持修改、清除、冲突标注与恢复默认。
+   - **33 条命令体系与能力裁剪**：`LanguagePlugin` 声明 `.ast` / `.comment` / `.outline` / `.format` 能力集。切换到 `纯文本` 模式时自动隐藏并放行注释、大纲、格式化快捷键，`AST 扩大/缩小选区` 自动退化为「词 → 行内容 → 整行 → 自然段落 → 全文」。
+   - **跳转时同时选中（Selection Modifier）**：`KeymapStore` 先对激活命令做全量精确匹配（确保 `⇧⌘[` 命中“内收左括号”而非被拆成 `⌘[ + Shift`），未命中时再剥离选中的控制符（默认 `Shift`）匹配光标跳转与括号跳转命令，并以保留 `anchor` 的双向 `SelectionRange` 延伸选区。
+   - **四类 IDEA 可逆操作栈**：分别维护可逆列光标锚点 `ColumnCaretAnchor`、AST 缩选历史栈 `selectionHistory`、外层左括号跳出栈 `bracketHistory` 以及多光标匹配历史栈 `occurrenceHistory`，随时可原路回退。
+   - **独立可复用快捷键录制控件**：`ShortcutRecorderControl` 封装单条命令的展示、点击录制、冲突警告、清除与单条恢复默认，同时复用于右侧命令速览栏与 `快捷键设置` 弹窗。
 
 3. **关键代码解读**
-   - `Sources/TreeSitterEngine.swift`：Tree-sitter 解析、`highlights.scm` 查询着色、AST 扩选与括号定位。
-   - `Sources/TextEditingEngine.swift`：Smart Home、词边界跳转、拆行/Join/复制/移动行、可逆列光标算法。
-   - `Sources/IdeaEditorView.swift`：包装 `STTextView.scrollableTextView()` 并用渲染属性叠加高亮层。
-   - `Sources/KeymapSettingsView.swift` 与 `Sources/ShortcutMonitorView.swift`：快捷键录制、冲突检测与事件拦截。
+   - `Sources/EditorModels.swift` & `Sources/EditorCommand.swift`：双向选区、能力枚举、大纲模型及 33 条命令的默认 macOS 键位与分组定义。
+   - `Sources/KeymapModels.swift` & `Sources/KeymapStore.swift`：物理 `keyCode` 匹配、控制符剥离、冲突检测与仓库根目录 `keymap.json` 持久化。
+   - `Sources/LanguagePlugins.swift` & `Sources/TreeSitterEngine.swift`：可拔插语言注册表、`PlainTextAnalyzer` 与多语言 Tree-sitter 增量解析/注入/大纲/AST 扩选。
+   - `Sources/CodeFormatter.swift`：`SwiftFormat` 接入与多语言结构化格式化。
+   - `Sources/TextEditingEngine.swift`：纯函数式文本变换、多光标算法与括号/搜索算法。
+   - `Sources/EditorState.swift` & `Sources/IdeaEditorView.swift`：状态协调器、`STTextView` 双向选区同步与多层渲染属性叠加。
+   - `Sources/ContentView.swift`、`Sources/SearchBarView.swift`、`Sources/GotoLineBarView.swift`、`Sources/OutlinePopoverView.swift`、`Sources/ShortcutRecorderControl.swift`、`Sources/KeymapSettingsView.swift`、`Sources/ShortcutMonitorView.swift`：工具栏、内嵌浮层、大纲筛选弹窗与快捷键录制交互层。

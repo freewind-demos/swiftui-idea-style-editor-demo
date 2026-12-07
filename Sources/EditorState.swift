@@ -1,5 +1,5 @@
 // EditorState.swift
-// 核心协调器：串联 STTextView、TreeSitterEngine、TextEditingEngine、KeymapStore 与查找/设置面板
+// 核心协调器：串联 STTextView、可拔插语言插件（Tree-sitter/纯文本）、代码格式化、33 个命令状态机与浮层上下文
 
 import AppKit
 import Combine
@@ -8,20 +8,30 @@ import STTextView
 
 @MainActor
 final class EditorState: ObservableObject {
-    // 编辑器源码全文
-    @Published var text: String = CodeSample.initialSwiftCode
+    // 能力插件注册表与当前语言模式
+    let pluginRegistry = EditorPluginRegistry()
+    @Published private(set) var languageMode: String
+
+    // 编辑器源码全文与双向选区列表
+    @Published var text: String
+    @Published private(set) var selections: [SelectionRange] = [.collapsed(0)]
+
     // 状态栏实时指标
     @Published var lineNumber: Int = 1
     @Published var columnNumber: Int = 1
     @Published var cursorCount: Int = 1
     @Published var astNodeType: String = "source_file"
     @Published var lastActionTitle: String = "就绪"
+    @Published private(set) var outlineItems: [OutlineItem] = []
+
+    // 活跃浮层（find / replace / gotoLine / outline / none）
+    @Published var activeOverlay: ActiveOverlay = .none
 
     // 搜索与替换栏状态
-    @Published var isSearchBarVisible: Bool = false
-    @Published var isReplaceMode: Bool = false
     @Published var searchQuery: String = ""
     @Published var replaceQuery: String = ""
+    @Published var isCaseSensitive: Bool = false
+    @Published var isWholeWord: Bool = false
     @Published var searchMatches: [NSRange] = []
     @Published var activeSearchIndex: Int? = nil
 
@@ -30,21 +40,121 @@ final class EditorState: ObservableObject {
     @Published var recordingCommand: EditorCommand? = nil
 
     let keymapStore = KeymapStore()
-    let treeSitter = TreeSitterEngine()
     weak var textView: STTextView?
 
-    // 内部状态：IDEA 可逆列扩展锚点、AST 缩小选区历史栈、程序化更新防重入标记
-    private var columnCaretAnchor: ColumnCaretAnchor?
-    private var selectionHistoryStack: [NSRange] = []
-    private var isProgrammaticUpdate: Bool = false
+    private var analyzer: LanguageAnalyzer
     private var cachedSyntaxSpans: [HighlightSpan] = []
+    private var isProgrammaticUpdate: Bool = false
 
-    // 绑定 STTextView 实例并完成首次 Tree-sitter 解析和高亮
+    // 四类 IDEA 可逆操作栈（匹配 keyshorts/spec 状态机语义）
+    private var columnCaretAnchor: ColumnCaretAnchor?
+    private var selectionHistory: [SelectionRange] = []
+    private var bracketHistory: [SelectionRange] = []
+    private var occurrenceHistory: [[SelectionRange]] = []
+
+    private enum TransientStackKind {
+        case none
+        case column
+        case selection
+        case bracket
+        case occurrence
+    }
+
+    init() {
+        let initialMode = pluginRegistry.defaultMode
+        let plugin = pluginRegistry.plugin(for: initialMode)
+        self.languageMode = plugin.id
+        self.text = plugin.sample
+        self.analyzer = plugin.makeAnalyzer()
+    }
+
+    // 当前语言插件元数据、生效能力集与激活命令集
+    var currentLanguagePlugin: LanguagePlugin {
+        pluginRegistry.plugin(for: languageMode)
+    }
+
+    var activeCapabilities: Set<EditorCapability> {
+        pluginRegistry.capabilities(for: languageMode)
+    }
+
+    var activeCommands: Set<EditorCommand> {
+        pluginRegistry.activeCommands(for: languageMode)
+    }
+
+    var totalLineCount: Int {
+        TextEditingEngine.computeLineBounds(in: text).count
+    }
+
+    // 兼容查找条展示开关
+    var isSearchBarVisible: Bool {
+        activeOverlay == .find || activeOverlay == .replace
+    }
+
+    var isReplaceMode: Bool {
+        get { activeOverlay == .replace }
+        set {
+            if newValue {
+                activeOverlay = .replace
+            } else if activeOverlay == .replace {
+                activeOverlay = .find
+            }
+        }
+    }
+
+    // 绑定 STTextView 实例并完成首次语法解析和装饰
     func attach(textView: STTextView) {
         self.textView = textView
-        treeSitter.parse(text)
-        cachedSyntaxSpans = treeSitter.highlightSpans(in: text)
-        refreshSelectionAndDecorations(in: textView)
+        reparseAndRefreshSyntax()
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: true)
+    }
+
+    // MARK: - 语言切换与重置示例
+
+    func switchLanguage(to mode: String) {
+        let plugin = pluginRegistry.plugin(for: mode)
+        languageMode = plugin.id
+        analyzer = plugin.makeAnalyzer()
+        resetTransientStacks()
+        activeOverlay = .none
+
+        if let textView {
+            isProgrammaticUpdate = true
+            textView.text = plugin.sample
+            textView.undoManager?.removeAllActions()
+            text = textView.text ?? plugin.sample
+            reparseAndRefreshSyntax()
+            selections = [.collapsed(0)]
+            IdeaEditorView.applySelections(selections, to: textView)
+            isProgrammaticUpdate = false
+            refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+            focusEditor()
+        } else {
+            text = plugin.sample
+            selections = [.collapsed(0)]
+            reparseAndRefreshSyntax()
+        }
+
+        lastActionTitle = "切换语言: \(plugin.label)"
+    }
+
+    func resetSample() {
+        guard let textView else {
+            return
+        }
+        resetTransientStacks()
+        activeOverlay = .none
+        applyProgrammaticEdit(
+            newText: currentLanguagePlugin.sample,
+            newSelections: [.collapsed(0)],
+            on: textView
+        )
+        lastActionTitle = "已重置示例"
+        focusEditor()
+    }
+
+    func focusEditor() {
+        guard let textView else { return }
+        textView.window?.makeFirstResponder(textView)
     }
 
     // MARK: - 来自 STTextView 的自然编辑/点击回调
@@ -54,14 +164,11 @@ final class EditorState: ObservableObject {
             return
         }
 
-        // 普通打字会重置列光标扩展锚点与 AST 选区历史栈
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
+        resetTransientStacks()
         text = textView.text ?? ""
-        treeSitter.parse(text)
-        cachedSyntaxSpans = treeSitter.highlightSpans(in: text)
+        reparseAndRefreshSyntax()
         refreshSearchMatchesOnly()
-        refreshSelectionAndDecorations(in: textView)
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: true)
     }
 
     func handleNativeSelectionDidChange(in textView: STTextView) {
@@ -69,61 +176,112 @@ final class EditorState: ObservableObject {
             return
         }
 
-        // 鼠标点击或普通移动光标时清除列光标扩展锚点与 AST 选区栈
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        refreshSelectionAndDecorations(in: textView)
+        resetTransientStacks()
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: true)
     }
 
-    // MARK: - 统一执行编辑器命令
+    // MARK: - 统一执行全部 33 个 IDEA 编辑器命令
 
-    func execute(_ command: EditorCommand) {
-        guard let textView else {
+    func execute(_ command: EditorCommand, extendSelection: Bool = false, fromSidebar: Bool = false) {
+        guard activeCommands.contains(command), let textView else {
             return
         }
 
-        lastActionTitle = command.title
+        let baseTitle = command.displayTitle(capabilities: activeCapabilities)
+        lastActionTitle = extendSelection ? "\(baseTitle)（选中）" : baseTitle
 
         switch command {
         case .openFind:
             openSearchBar(replaceMode: false, from: textView)
+            return
         case .openReplace:
             openSearchBar(replaceMode: true, from: textView)
-        case .openKeymap:
-            isKeymapSheetPresented = true
+            return
+        case .gotoLine:
+            activeOverlay = .gotoLine
+            searchMatches = []
+            activeSearchIndex = nil
+            refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+            return
+        case .showOutline:
+            toggleOutlineOverlay(on: textView)
+            return
+        case .collapseToSingleCursor:
+            if activeOverlay != .none {
+                closeActiveOverlay()
+                return
+            }
+            collapseCursors(on: textView)
+            if fromSidebar { focusEditor() }
+            return
         case .cloneCaretBelow:
             applyColumnCaret(direction: .down, on: textView)
         case .cloneCaretAbove:
             applyColumnCaret(direction: .up, on: textView)
-        case .collapseToSingleCursor:
-            collapseCursors(on: textView)
+        case .selectNextOccurrence:
+            applySelectNextOccurrence(on: textView)
+        case .unselectOccurrence:
+            applyUnselectOccurrence(on: textView)
+        case .selectAllOccurrences:
+            applySelectAllOccurrences(on: textView)
         case .expandSelection:
             expandASTSelection(on: textView)
         case .shrinkSelection:
             shrinkASTSelection(on: textView)
         case .jumpToEnclosingOpenBracket:
-            jumpToEnclosingOpenBracket(on: textView)
+            jumpToEnclosingOpenBracket(on: textView, extendSelection: extendSelection)
+        case .jumpToInnerBracket:
+            jumpToInnerBracket(on: textView)
         case .jumpToMatchingBracket:
-            jumpToMatchingBracket(on: textView)
+            jumpToMatchingBracket(on: textView, extendSelection: extendSelection)
+        case .prevOutlineItem:
+            jumpToOutlineItem(direction: .up, extendSelection: extendSelection, on: textView)
+        case .nextOutlineItem:
+            jumpToOutlineItem(direction: .down, extendSelection: extendSelection, on: textView)
         default:
-            applyTextOrNavigationCommand(command, on: textView)
+            applyTextOrNavigationCommand(command, extendSelection: extendSelection, on: textView)
+        }
+
+        if fromSidebar {
+            focusEditor()
         }
     }
 
-    // 重置示例代码
-    func resetSample() {
-        guard let textView else {
-            return
-        }
+    // MARK: - 浮层关闭与 GotoLine / Outline 跳转控制
 
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        applyProgrammaticEdit(
-            newText: CodeSample.initialSwiftCode,
-            newSelections: [NSRange(location: 0, length: 0)],
-            on: textView
-        )
-        lastActionTitle = "已重置示例"
+    func closeActiveOverlay() {
+        activeOverlay = .none
+        searchMatches = []
+        activeSearchIndex = nil
+        if let textView {
+            focusEditor()
+            refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+        }
+    }
+
+    // GotoLine 输入过程中实时定位到指定 行[:列]
+    func previewGotoLine(line: Int, column: Int?) {
+        guard let textView else { return }
+        resetTransientStacks()
+        let next = TextEditingEngine.gotoLine(in: text, line: line, column: column)
+        applyProgrammaticSelection(next, on: textView)
+    }
+
+    // GotoLine 回车确认并关闭浮层
+    func commitGotoLine(line: Int, column: Int?) {
+        previewGotoLine(line: line, column: column)
+        let targetLine = min(max(1, line), totalLineCount)
+        lastActionTitle = "跳转到第 \(targetLine) 行"
+        closeActiveOverlay()
+    }
+
+    // 从大纲弹窗选中条目跳转并关闭大纲
+    func selectOutlineItem(_ item: OutlineItem) {
+        guard let textView else { return }
+        resetTransientStacks()
+        applyProgrammaticSelection([.collapsed(item.offset)], on: textView)
+        lastActionTitle = "跳转到 \(item.name) (L\(item.line))"
+        closeActiveOverlay()
     }
 
     // MARK: - 搜索与替换控制
@@ -131,24 +289,25 @@ final class EditorState: ObservableObject {
     func updateSearchQuery(_ query: String) {
         searchQuery = query
         refreshSearchMatchesOnly()
-        if !searchMatches.isEmpty {
-            activeSearchIndex = 0
-            if let textView {
-                jumpToSearchMatch(at: 0, on: textView)
-            }
-        } else {
-            activeSearchIndex = nil
-            if let textView {
-                refreshSelectionAndDecorations(in: textView)
-            }
-        }
+        jumpToFirstMatchIfNeeded()
+    }
+
+    func toggleCaseSensitive() {
+        isCaseSensitive.toggle()
+        refreshSearchMatchesOnly()
+        jumpToFirstMatchIfNeeded()
+    }
+
+    func toggleWholeWord() {
+        isWholeWord.toggle()
+        refreshSearchMatchesOnly()
+        jumpToFirstMatchIfNeeded()
     }
 
     func findNextMatch() {
         guard let textView, !searchMatches.isEmpty else {
             return
         }
-
         let next = ((activeSearchIndex ?? -1) + 1) % searchMatches.count
         activeSearchIndex = next
         jumpToSearchMatch(at: next, on: textView)
@@ -158,7 +317,6 @@ final class EditorState: ObservableObject {
         guard let textView, !searchMatches.isEmpty else {
             return
         }
-
         let prev = ((activeSearchIndex ?? 0) - 1 + searchMatches.count) % searchMatches.count
         activeSearchIndex = prev
         jumpToSearchMatch(at: prev, on: textView)
@@ -175,7 +333,7 @@ final class EditorState: ObservableObject {
         let targetRange = searchMatches[index]
         let mutable = NSMutableString(string: text)
         mutable.replaceCharacters(in: targetRange, with: replaceQuery)
-        let afterCaret = NSRange(location: targetRange.location + (replaceQuery as NSString).length, length: 0)
+        let afterCaret = SelectionRange.collapsed(targetRange.location + (replaceQuery as NSString).length)
 
         applyProgrammaticEdit(newText: mutable as String, newSelections: [afterCaret], on: textView)
         refreshSearchMatchesOnly()
@@ -186,6 +344,7 @@ final class EditorState: ObservableObject {
         } else {
             activeSearchIndex = nil
         }
+        lastActionTitle = "替换当前项"
     }
 
     func replaceAllMatches() {
@@ -193,119 +352,224 @@ final class EditorState: ObservableObject {
             return
         }
 
-        let updated = text.replacingOccurrences(of: searchQuery, with: replaceQuery)
-        applyProgrammaticEdit(newText: updated, newSelections: [NSRange(location: 0, length: 0)], on: textView)
+        let mutable = NSMutableString(string: text)
+        for range in searchMatches.reversed() {
+            mutable.replaceCharacters(in: range, with: replaceQuery)
+        }
+        applyProgrammaticEdit(newText: mutable as String, newSelections: [.collapsed(0)], on: textView)
         refreshSearchMatchesOnly()
         activeSearchIndex = nil
+        lastActionTitle = "全部替换"
     }
 
     func closeSearchBar() {
-        isSearchBarVisible = false
-        searchMatches = []
-        activeSearchIndex = nil
-        if let textView {
-            textView.window?.makeFirstResponder(textView)
-            refreshSelectionAndDecorations(in: textView)
-        }
+        closeActiveOverlay()
     }
 
     // MARK: - 内部命令执行实现
 
-    private func openSearchBar(replaceMode: Bool, from textView: STTextView) {
-        isSearchBarVisible = true
-        isReplaceMode = replaceMode
+    private func resetTransientStacks(keeping keep: TransientStackKind = .none) {
+        if keep != .column { columnCaretAnchor = nil }
+        if keep != .selection { selectionHistory.removeAll() }
+        if keep != .bracket { bracketHistory.removeAll() }
+        if keep != .occurrence { occurrenceHistory.removeAll() }
+    }
 
-        // 若编辑器当前有非空单行选区，自动带入搜索框
-        let selections = IdeaEditorView.readSelections(from: textView)
-        if let first = selections.first, first.length > 0 {
+    private func openSearchBar(replaceMode: Bool, from textView: STTextView) {
+        activeOverlay = replaceMode ? .replace : .find
+
+        // 若当前有非空单行选区，自动带入搜索框
+        let current = currentSelections(from: textView)
+        if let first = current.first, !first.isCollapsed {
             let nsText = text as NSString
-            let selected = nsText.substring(with: TextEditingEngine.clamp(first, limit: nsText.length))
+            let clamped = TextEditingEngine.clamp(first.orderedNSRange, limit: nsText.length)
+            let selected = nsText.substring(with: clamped)
             if !selected.contains("\n") {
                 searchQuery = selected
             }
         }
         refreshSearchMatchesOnly()
         activeSearchIndex = searchMatches.isEmpty ? nil : 0
-        refreshSelectionAndDecorations(in: textView)
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+    }
+
+    private func toggleOutlineOverlay(on textView: STTextView) {
+        if activeOverlay == .outline {
+            closeActiveOverlay()
+        } else {
+            searchMatches = []
+            activeSearchIndex = nil
+            activeOverlay = .outline
+            refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+        }
     }
 
     private func applyColumnCaret(direction: CaretExtendDirection, on textView: STTextView) {
-        selectionHistoryStack.removeAll()
-        let current = IdeaEditorView.readSelections(from: textView)
+        resetTransientStacks(keeping: .column)
+        let current = currentSelections(from: textView)
         let updated = TextEditingEngine.updateColumnCarets(
             direction: direction,
             in: text,
             currentSelections: current,
             anchorState: columnCaretAnchor
         )
-
         columnCaretAnchor = updated.nextAnchor
         applyProgrammaticSelection(updated.selections, on: textView)
     }
 
+    private func applySelectNextOccurrence(on textView: STTextView) {
+        resetTransientStacks(keeping: .occurrence)
+        let current = currentSelections(from: textView)
+        let next = TextEditingEngine.selectNextOccurrence(in: text, selections: current)
+        guard next != current else {
+            return
+        }
+        occurrenceHistory.append(current)
+        applyProgrammaticSelection(next, on: textView)
+    }
+
+    private func applyUnselectOccurrence(on textView: STTextView) {
+        resetTransientStacks(keeping: .occurrence)
+        let current = currentSelections(from: textView)
+        if let prev = occurrenceHistory.popLast() {
+            applyProgrammaticSelection(prev, on: textView)
+        } else if current.count > 1 {
+            applyProgrammaticSelection(Array(current.dropLast()), on: textView)
+        } else if let primary = current.first, !primary.isCollapsed {
+            applyProgrammaticSelection([.collapsed(primary.active)], on: textView)
+        }
+    }
+
+    private func applySelectAllOccurrences(on textView: STTextView) {
+        resetTransientStacks()
+        let current = currentSelections(from: textView)
+        let next = TextEditingEngine.selectAllOccurrences(in: text, selections: current)
+        applyProgrammaticSelection(next, on: textView)
+    }
+
     private func collapseCursors(on textView: STTextView) {
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        let current = IdeaEditorView.readSelections(from: textView)
-        if let first = current.first {
-            applyProgrammaticSelection([NSRange(location: first.location, length: 0)], on: textView)
+        resetTransientStacks()
+        let current = currentSelections(from: textView)
+        if let primary = current.first {
+            applyProgrammaticSelection([.collapsed(primary.active)], on: textView)
         }
     }
 
     private func expandASTSelection(on textView: STTextView) {
-        columnCaretAnchor = nil
-        let current = IdeaEditorView.readSelections(from: textView).first ?? NSRange(location: 0, length: 0)
-        let expanded = treeSitter.expandedRange(from: current, in: text)
-        if !NSEqualRanges(expanded, current) {
-            selectionHistoryStack.append(current)
+        resetTransientStacks(keeping: .selection)
+        let primary = currentSelections(from: textView).first ?? .collapsed(0)
+        let expanded = analyzer.expandedRange(from: primary, in: text)
+        if expanded != primary {
+            selectionHistory.append(primary)
             applyProgrammaticSelection([expanded], on: textView)
         }
     }
 
     private func shrinkASTSelection(on textView: STTextView) {
-        columnCaretAnchor = nil
-        guard let previous = selectionHistoryStack.popLast() else {
+        resetTransientStacks(keeping: .selection)
+        guard let previous = selectionHistory.popLast() else {
             return
         }
         applyProgrammaticSelection([previous], on: textView)
     }
 
-    private func jumpToEnclosingOpenBracket(on textView: STTextView) {
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        let current = IdeaEditorView.readSelections(from: textView).first ?? NSRange(location: 0, length: 0)
-        if let openLoc = treeSitter.enclosingOpenBracketLocation(from: current.location, in: text) {
-            applyProgrammaticSelection([NSRange(location: openLoc, length: 0)], on: textView)
+    private func jumpToEnclosingOpenBracket(on textView: STTextView, extendSelection: Bool) {
+        resetTransientStacks(keeping: .bracket)
+        let primary = currentSelections(from: textView).first ?? .collapsed(0)
+        guard let openLoc = analyzer.enclosingOpenBracketLocation(from: primary.active, in: text),
+              openLoc != primary.active
+        else {
+            return
         }
+        bracketHistory.append(primary)
+        let next = extendSelection
+            ? SelectionRange(anchor: primary.anchor, active: openLoc)
+            : .collapsed(openLoc)
+        applyProgrammaticSelection([next], on: textView)
     }
 
-    private func jumpToMatchingBracket(on textView: STTextView) {
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        let current = IdeaEditorView.readSelections(from: textView).first ?? NSRange(location: 0, length: 0)
-        if let info = treeSitter.matchingBracket(around: current.location, in: text) {
-            applyProgrammaticSelection([NSRange(location: info.targetLocation, length: 0)], on: textView)
+    private func jumpToInnerBracket(on textView: STTextView) {
+        resetTransientStacks(keeping: .bracket)
+        guard let previous = bracketHistory.popLast() else {
+            return
         }
+        applyProgrammaticSelection([previous], on: textView)
     }
 
-    private func applyTextOrNavigationCommand(_ command: EditorCommand, on textView: STTextView) {
-        columnCaretAnchor = nil
-        selectionHistoryStack.removeAll()
-        let current = IdeaEditorView.readSelections(from: textView)
+    private func jumpToMatchingBracket(on textView: STTextView, extendSelection: Bool) {
+        resetTransientStacks()
+        let primary = currentSelections(from: textView).first ?? .collapsed(0)
+        guard let info = analyzer.matchingBracket(around: primary.active, in: text) else {
+            return
+        }
+        let next = extendSelection
+            ? SelectionRange(anchor: primary.anchor, active: info.targetLocation)
+            : .collapsed(info.targetLocation)
+        applyProgrammaticSelection([next], on: textView)
+    }
+
+    private func jumpToOutlineItem(
+        direction: CaretExtendDirection,
+        extendSelection: Bool,
+        on textView: STTextView
+    ) {
+        resetTransientStacks()
+        let primary = currentSelections(from: textView).first ?? .collapsed(0)
+        let target: OutlineItem? = switch direction {
+        case .up:
+            outlineItems.last { $0.offset < primary.active }
+        case .down:
+            outlineItems.first { $0.offset > primary.active }
+        }
+        guard let target else {
+            return
+        }
+        let next = extendSelection
+            ? SelectionRange(anchor: primary.anchor, active: target.offset)
+            : .collapsed(target.offset)
+        applyProgrammaticSelection([next], on: textView)
+        lastActionTitle = "\(direction == .up ? "上一个" : "下一个")大纲: \(target.name)"
+    }
+
+    private func applyTextOrNavigationCommand(
+        _ command: EditorCommand,
+        extendSelection: Bool,
+        on textView: STTextView
+    ) {
+        resetTransientStacks()
+        let current = currentSelections(from: textView)
 
         switch command {
         case .moveToLineStart:
-            applyProgrammaticSelection(TextEditingEngine.moveToLineStart(in: text, selections: current), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveToLineStart(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .moveToLineEnd:
-            applyProgrammaticSelection(TextEditingEngine.moveToLineEnd(in: text, selections: current), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveToLineEnd(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .moveToFileStart:
-            applyProgrammaticSelection(TextEditingEngine.moveToFileStart(), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveToFileStart(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .moveToFileEnd:
-            applyProgrammaticSelection(TextEditingEngine.moveToFileEnd(in: text), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveToFileEnd(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .moveWordLeft:
-            applyProgrammaticSelection(TextEditingEngine.moveWordLeft(in: text, selections: current), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveWordLeft(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .moveWordRight:
-            applyProgrammaticSelection(TextEditingEngine.moveWordRight(in: text, selections: current), on: textView)
+            applyProgrammaticSelection(
+                TextEditingEngine.moveWordRight(in: text, selections: current, extendSelection: extendSelection),
+                on: textView
+            )
         case .deleteLine:
             let res = TextEditingEngine.deleteLines(in: text, selections: current)
             applyProgrammaticEdit(newText: res.text, newSelections: res.selections, on: textView)
@@ -330,39 +594,79 @@ final class EditorState: ObservableObject {
         case .moveLineDown:
             let res = TextEditingEngine.moveLines(direction: .down, in: text, selections: current)
             applyProgrammaticEdit(newText: res.text, newSelections: res.selections, on: textView)
+        case .toggleLineComment:
+            let res = TextEditingEngine.toggleLineComments(in: text, selections: current, commentPrefix: analyzer.commentPrefix)
+            applyProgrammaticEdit(newText: res.text, newSelections: res.selections, on: textView)
+        case .formatCode:
+            let res = CodeFormatter.format(mode: languageMode, text: text, selections: current)
+            applyProgrammaticEdit(newText: res.text, newSelections: res.selections, on: textView)
+            lastActionTitle = res.formatterTitle
         default:
             break
         }
     }
 
+    // MARK: - 选区与 STTextView 双向同步与视觉装饰
+
+    // 读取与当前 STTextView 一致的带方向选区列表
+    private func currentSelections(from textView: STTextView) -> [SelectionRange] {
+        let viewRanges = IdeaEditorView.readRanges(from: textView)
+        let length = (text as NSString).length
+        let normCurrent = TextEditingEngine.normalizeSelections(selections, limit: length)
+
+        if viewRanges.count == normCurrent.count,
+           zip(viewRanges, normCurrent).allSatisfy({ NSEqualRanges($0.0, $0.1.orderedNSRange) })
+        {
+            return normCurrent
+        }
+        return TextEditingEngine.normalizeSelections(viewRanges.map(SelectionRange.forward), limit: length)
+    }
+
     // 通过 STTextView.replaceCharacters 写回改动，保留原生 Undo 能力
-    private func applyProgrammaticEdit(newText: String, newSelections: [NSRange], on textView: STTextView) {
+    private func applyProgrammaticEdit(newText: String, newSelections: [SelectionRange], on textView: STTextView) {
         isProgrammaticUpdate = true
         defer { isProgrammaticUpdate = false }
 
         let oldLength = ((textView.text ?? "") as NSString).length
         textView.replaceCharacters(in: NSRange(location: 0, length: oldLength), with: newText)
         text = textView.text ?? newText
-        treeSitter.parse(text)
-        cachedSyntaxSpans = treeSitter.highlightSpans(in: text)
+        reparseAndRefreshSyntax()
 
-        IdeaEditorView.applySelections(newSelections, to: textView)
-        refreshSelectionAndDecorations(in: textView)
+        let normalized = TextEditingEngine.normalizeSelections(newSelections, limit: (text as NSString).length)
+        selections = normalized
+        IdeaEditorView.applySelections(normalized, to: textView)
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
     }
 
-    private func applyProgrammaticSelection(_ newSelections: [NSRange], on textView: STTextView) {
+    private func applyProgrammaticSelection(_ newSelections: [SelectionRange], on textView: STTextView) {
         isProgrammaticUpdate = true
         defer { isProgrammaticUpdate = false }
 
-        IdeaEditorView.applySelections(newSelections, to: textView)
-        refreshSelectionAndDecorations(in: textView)
+        let normalized = TextEditingEngine.normalizeSelections(newSelections, limit: (text as NSString).length)
+        selections = normalized
+        IdeaEditorView.applySelections(normalized, to: textView)
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+    }
+
+    private func jumpToFirstMatchIfNeeded() {
+        if !searchMatches.isEmpty {
+            activeSearchIndex = 0
+            if let textView {
+                jumpToSearchMatch(at: 0, on: textView)
+            }
+        } else {
+            activeSearchIndex = nil
+            if let textView {
+                refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+            }
+        }
     }
 
     private func jumpToSearchMatch(at index: Int, on textView: STTextView) {
         guard searchMatches.indices.contains(index) else {
             return
         }
-        applyProgrammaticSelection([searchMatches[index]], on: textView)
+        applyProgrammaticSelection([.forward(searchMatches[index])], on: textView)
     }
 
     private func refreshSearchMatchesOnly() {
@@ -370,23 +674,41 @@ final class EditorState: ObservableObject {
             searchMatches = []
             return
         }
-        searchMatches = TextEditingEngine.searchRanges(query: searchQuery, in: text)
+        searchMatches = TextEditingEngine.searchRanges(
+            query: searchQuery,
+            in: text,
+            caseSensitive: isCaseSensitive,
+            wholeWord: isWholeWord
+        )
+    }
+
+    private func reparseAndRefreshSyntax() {
+        analyzer.parse(text)
+        cachedSyntaxSpans = analyzer.highlightSpans(in: text)
+        outlineItems = analyzer.outlineItems(in: text)
     }
 
     // 统一刷新状态栏指标、括号高亮、匹配词全篇高亮与语法着色
-    private func refreshSelectionAndDecorations(in textView: STTextView) {
-        let selections = IdeaEditorView.readSelections(from: textView)
-        let primary = selections.first ?? NSRange(location: 0, length: 0)
-        let lc = TextEditingEngine.lineAndColumn(at: primary.location, in: text)
+    private func refreshSelectionAndDecorations(in textView: STTextView, syncSelectionsFromView: Bool) {
+        if syncSelectionsFromView {
+            let viewRanges = IdeaEditorView.readRanges(from: textView)
+            selections = TextEditingEngine.normalizeSelections(
+                viewRanges.map(SelectionRange.forward),
+                limit: (text as NSString).length
+            )
+        }
+
+        let primary = selections.first ?? .collapsed(0)
+        let lc = TextEditingEngine.lineAndColumn(at: primary.active, in: text)
 
         lineNumber = lc.line + 1
         columnNumber = lc.column + 1
         cursorCount = selections.count
-        astNodeType = treeSitter.currentNodeType(at: primary)
+        astNodeType = analyzer.currentNodeType(at: primary)
 
         let occurrences = TextEditingEngine.occurrenceRanges(for: primary, in: text)
         var bracketRanges: [NSRange] = []
-        if let bracketInfo = treeSitter.matchingBracket(around: primary.location, in: text) {
+        if let bracketInfo = analyzer.matchingBracket(around: primary.active, in: text) {
             bracketRanges = [
                 NSRange(location: bracketInfo.openLocation, length: 1),
                 NSRange(location: bracketInfo.closeLocation, length: 1),
