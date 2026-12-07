@@ -14,6 +14,7 @@
 		28F3E05B81C44E50ECDC7B27 /* TreeSitterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D686D2FA1A02AF43D32B7D83 /* TreeSitterEngine.swift */; };
 		3433C6C5C0C13FCA3D4BE816 /* SwiftTreeSitter in Frameworks */ = {isa = PBXBuildFile; productRef = E962826C7856DADDE5360E0A /* SwiftTreeSitter */; };
 		34EDF35173DAF00AAB232CA9 /* EditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 297B845527E37A8781BB7BF2 /* EditorTests.swift */; };
+		3925F8045491D203C5340E5D /* ClipboardCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F132B46081918F0DB5696F /* ClipboardCommands.swift */; };
 		393CAED93EC42A18B4C9F9AA /* LanguagePlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39EDCB5EFD5B3D1E13D06D17 /* LanguagePlugins.swift */; };
 		3B78DFB96AF33B7D4415708A /* KeymapModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 090A0AFCCE28758E0F99C823 /* KeymapModels.swift */; };
 		483D51FC7FBB8DA16545DF22 /* TreeSitterMarkdown in Frameworks */ = {isa = PBXBuildFile; productRef = 6EBF9B21FAE81E924E24C256 /* TreeSitterMarkdown */; };
@@ -72,6 +73,7 @@
 		C6ADE77929AC2D6F6DCEB1D4 /* SearchBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchBarView.swift; sourceTree = "<group>"; };
 		D063802F5CC25484672795A1 /* KeymapSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeymapSettingsView.swift; sourceTree = "<group>"; };
 		D686D2FA1A02AF43D32B7D83 /* TreeSitterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreeSitterEngine.swift; sourceTree = "<group>"; };
+		D6F132B46081918F0DB5696F /* ClipboardCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardCommands.swift; sourceTree = "<group>"; };
 		DD0A7CCEF0C9CB9FA936FA23 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -118,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				90A99D8C7D359FBDC6BE763A /* AppMain.swift */,
+				D6F132B46081918F0DB5696F /* ClipboardCommands.swift */,
 				3ECA3C6DF96209521FC99B34 /* CodeFormatter.swift */,
 				238E02FAE8F5DFAE2F333CA0 /* CodeSample.swift */,
 				20D7D95E4ABE5EC8FE974B8D /* ContentView.swift */,
@@ -255,6 +258,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				716FA9AF42A62F37275FC6DD /* AppMain.swift in Sources */,
+				3925F8045491D203C5340E5D /* ClipboardCommands.swift in Sources */,
 				C4FD735E9BA00618D4534F2F /* CodeFormatter.swift in Sources */,
 				2117F2846DF3F38733D81325 /* CodeSample.swift in Sources */,
 				9477096E9912B08DCE457D70 /* ContentView.swift in Sources */,

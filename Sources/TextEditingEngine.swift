@@ -261,6 +261,79 @@ enum TextEditingEngine {
         )
     }
 
+    // MARK: - IDEA 风格剪贴板：无选区时按行复制/剪切（对齐 keyshorts/spec 与 React 版）
+
+    // 去重后的目标行号（升序），供状态栏提示与整行剪切复用
+    static func selectedLineNumbers(in text: String, selections: [SelectionRange]) -> [Int] {
+        uniqueSelectedLines(in: text, selections: selections)
+    }
+
+    // 生成写入系统剪贴板的文本：有非空选区时按文档序以 '\n' 拼接各选区内容，全为折叠光标时按行号升序去重整行拼接并补末尾换行
+    static func extractSelectedText(in text: String, selections: [SelectionRange]) -> String {
+        let nsText = text as NSString
+        let norm = normalizeSelections(selections, limit: nsText.length)
+        let nonEmpty = norm.filter { !$0.isCollapsed }
+
+        if nonEmpty.isEmpty {
+            // 空文档没有可复制的行内容，按 IDEA 惯例写入空串
+            guard nsText.length > 0 else {
+                return ""
+            }
+
+            let bounds = computeLineBounds(in: text)
+            let lineTexts = uniqueSelectedLines(in: text, selections: norm).map { lineIdx in
+                nsText.substring(with: bounds[lineIdx])
+            }
+            return lineTexts.joined(separator: "\n") + "\n"
+        }
+
+        return nonEmpty
+            .map { nsText.substring(with: clamp($0.orderedNSRange, limit: nsText.length)) }
+            .joined(separator: "\n")
+    }
+
+    // 剪切选区：先按复制规则得到剪贴板文本；全部为折叠光标时等价删整行，存在选区时只删非空选区并让折叠光标原地保留
+    static func cutSelections(
+        in text: String,
+        selections: [SelectionRange]
+    ) -> (clipboardText: String, result: TextEditResult) {
+        let nsText = text as NSString
+        let norm = normalizeSelections(selections, limit: nsText.length)
+        let clipboardText = extractSelectedText(in: text, selections: norm)
+
+        // 无选区：复用删行语义（单行清空、光标尽量保列、同行只删一次）
+        if norm.allSatisfy({ $0.isCollapsed }) {
+            return (clipboardText, deleteLines(in: text, selections: norm))
+        }
+
+        // 有选区：顺序扫描保留未选中的片段，每处理完一个选区就在其后落一个折叠光标
+        var nextText = ""
+        var consumed = 0
+        var nextSelections: [SelectionRange] = []
+
+        for sel in norm {
+            let range = clamp(sel.orderedNSRange, limit: nsText.length)
+            let start = max(range.location, consumed)
+            if start > consumed {
+                nextText += nsText.substring(with: NSRange(location: consumed, length: start - consumed))
+            }
+            nextSelections.append(.collapsed((nextText as NSString).length))
+            consumed = max(consumed, range.upperBound)
+        }
+
+        if consumed < nsText.length {
+            nextText += nsText.substring(from: consumed)
+        }
+
+        return (
+            clipboardText,
+            TextEditResult(
+                text: nextText,
+                selections: normalizeSelections(nextSelections, limit: (nextText as NSString).length)
+            )
+        )
+    }
+
     // 复制当前行到下一行（保留光标在复制行的相对列偏移）
     static func duplicateLines(in text: String, selections: [SelectionRange]) -> TextEditResult {
         let nsText = text as NSString

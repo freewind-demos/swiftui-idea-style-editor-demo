@@ -3,6 +3,7 @@
 
 import AppKit
 import Carbon.HIToolbox
+import STTextView
 import XCTest
 @testable import SwiftUIIdeaStyleEditorDemo
 
@@ -309,5 +310,161 @@ final class EditorTests: XCTestCase {
 
         let step3 = analyzer.expandedRange(from: step2, in: code)
         XCTAssertEqual(nsCode.substring(with: step3.orderedNSRange), code)
+    }
+
+    // MARK: - IDEA 风格无选区整行复制/剪切
+
+    func testClipboardCopyWithoutSelectionCopiesWholeLines() {
+        let code = ["const a = 1", "const b = 2", "const c = 3"].joined(separator: "\n")
+
+        // 单光标：复制所在整行并补末尾换行
+        XCTAssertEqual(TextEditingEngine.extractSelectedText(in: code, selections: [.collapsed(15)]), "const b = 2\n")
+
+        // 光标落在行尾与文件末尾时仍算当前行
+        XCTAssertEqual(TextEditingEngine.extractSelectedText(in: code, selections: [.collapsed(26)]), "const c = 3\n")
+        XCTAssertEqual(
+            TextEditingEngine.extractSelectedText(in: code, selections: [.collapsed((code as NSString).length)]),
+            "const c = 3\n"
+        )
+
+        // 多光标落在同一行只算一次
+        XCTAssertEqual(
+            TextEditingEngine.extractSelectedText(in: code, selections: [.collapsed(2), .collapsed(5)]),
+            "const a = 1\n"
+        )
+
+        // 多光标跨行按行号升序拼接，与光标传入顺序无关
+        XCTAssertEqual(
+            TextEditingEngine.extractSelectedText(in: code, selections: [.collapsed(26), .collapsed(2)]),
+            "const a = 1\nconst c = 3\n"
+        )
+
+        // 空文档写入空串
+        XCTAssertEqual(TextEditingEngine.extractSelectedText(in: "", selections: [.collapsed(0)]), "")
+    }
+
+    func testClipboardCutWithoutSelectionDeletesWholeLinesAndKeepsColumn() {
+        let code = ["const a = 1", "const b = 2", "const c = 3"].joined(separator: "\n")
+
+        // 单光标：剪下整行并删除该行，光标保持原列号
+        let single = TextEditingEngine.cutSelections(in: code, selections: [.collapsed(15)])
+        XCTAssertEqual(single.clipboardText, "const b = 2\n")
+        XCTAssertEqual(single.result.text, "const a = 1\nconst c = 3")
+        XCTAssertEqual(single.result.selections, [.collapsed(15)])
+
+        // 多光标（其中两个在同一行）：去重后剪掉两整行，删至单行后两个光标合并
+        let multi = TextEditingEngine.cutSelections(
+            in: code,
+            selections: [.collapsed(2), .collapsed(5), .collapsed(26)]
+        )
+        XCTAssertEqual(multi.clipboardText, "const a = 1\nconst c = 3\n")
+        XCTAssertEqual(multi.result.text, "const b = 2")
+        XCTAssertEqual(multi.result.selections, [.collapsed(2)])
+
+        // 单行文档剪切成空文档
+        let onlyLine = TextEditingEngine.cutSelections(in: "only", selections: [.collapsed(2)])
+        XCTAssertEqual(onlyLine.clipboardText, "only\n")
+        XCTAssertEqual(onlyLine.result.text, "")
+
+        // 空文档剪切不产生改动
+        let empty = TextEditingEngine.cutSelections(in: "", selections: [.collapsed(0)])
+        XCTAssertEqual(empty.clipboardText, "")
+        XCTAssertEqual(empty.result.text, "")
+    }
+
+    func testClipboardCopyAndCutWithSelection() {
+        let code = ["const a = 1", "const b = 2", "const c = 3"].joined(separator: "\n")
+
+        // 有选区时只复制选区内文本
+        XCTAssertEqual(TextEditingEngine.extractSelectedText(in: code, selections: [SelectionRange(anchor: 6, active: 7)]), "a")
+
+        // 多个选区以 '\n' 拼接
+        XCTAssertEqual(
+            TextEditingEngine.extractSelectedText(
+                in: code,
+                selections: [SelectionRange(anchor: 6, active: 7), SelectionRange(anchor: 18, active: 19)]
+            ),
+            "a\nb"
+        )
+
+        // 有选区剪切只删选区内容
+        let cut = TextEditingEngine.cutSelections(in: code, selections: [SelectionRange(anchor: 6, active: 7)])
+        XCTAssertEqual(cut.clipboardText, "a")
+        XCTAssertEqual(cut.result.text, "const  = 1\nconst b = 2\nconst c = 3")
+        XCTAssertEqual(cut.result.selections, [.collapsed(6)])
+
+        // 混入折叠光标：只删非空选区，折叠光标原地保留、不额外退格
+        let mixed = TextEditingEngine.cutSelections(
+            in: code,
+            selections: [SelectionRange(anchor: 6, active: 7), .collapsed(30)]
+        )
+        XCTAssertEqual(mixed.clipboardText, "a")
+        XCTAssertEqual(mixed.result.text, "const  = 1\nconst b = 2\nconst c = 3")
+        XCTAssertEqual(mixed.result.selections, [.collapsed(6), .collapsed(29)])
+    }
+
+    func testClipboardShortcutRecognition() throws {
+        func keyEvent(_ keyCode: Int, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: flags,
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "",
+                charactersIgnoringModifiers: "",
+                isARepeat: false,
+                keyCode: UInt16(keyCode)
+            ))
+        }
+
+        XCTAssertEqual(ClipboardCommands.kind(for: try keyEvent(kVK_ANSI_C, [.command])), .copy)
+        XCTAssertEqual(ClipboardCommands.kind(for: try keyEvent(kVK_ANSI_X, [.command])), .cut)
+        XCTAssertNil(ClipboardCommands.kind(for: try keyEvent(kVK_ANSI_C, [.shift, .command])))
+        XCTAssertNil(ClipboardCommands.kind(for: try keyEvent(kVK_ANSI_X, [.option, .command])))
+        XCTAssertNil(ClipboardCommands.kind(for: try keyEvent(kVK_ANSI_V, [.command])))
+    }
+
+    func testClipboardCutUndoRestoresTextAndMultipleCarets() throws {
+        let editorState = EditorState()
+        let scrollView = STTextView.scrollableTextView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let textView = try XCTUnwrap(scrollView.documentView as? STTextView)
+
+        // 提供窗口作为撤销栈宿主
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = scrollView
+        window.makeFirstResponder(textView)
+        let undoManager = try XCTUnwrap(textView.undoManager)
+
+        editorState.attach(textView: textView)
+        textView.text = "alpha\nbeta\ngamma\ndelta"
+        editorState.handleNativeTextDidChange(in: textView)
+
+        // 两个折叠光标分别落在第 1、3 行
+        let carets = [SelectionRange.collapsed(2), SelectionRange.collapsed(13)]
+        IdeaEditorView.applySelections(carets, to: textView)
+        editorState.handleNativeSelectionDidChange(in: textView)
+        XCTAssertEqual(editorState.selections, carets)
+
+        XCTAssertTrue(editorState.performClipboardCommand(.cut))
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "alpha\ngamma\n")
+        XCTAssertEqual(editorState.text, "beta\ndelta")
+        XCTAssertEqual(editorState.selections.count, 2)
+
+        // 撤销必须同时恢复文本与多光标
+        undoManager.undo()
+        XCTAssertEqual(editorState.text, "alpha\nbeta\ngamma\ndelta")
+        XCTAssertEqual(editorState.selections, carets)
+
+        // 重做回到剪切后的状态
+        undoManager.redo()
+        XCTAssertEqual(editorState.text, "beta\ndelta")
+        XCTAssertEqual(editorState.selections.count, 2)
     }
 }

@@ -247,6 +247,120 @@ final class EditorState: ObservableObject {
         }
     }
 
+    // MARK: - IDEA 风格剪贴板命令（固定 ⌘C / ⌘X，不进 33 条可定制命令）
+
+    // 执行一次复制/剪切：写出系统剪贴板；剪切时同时改写文本，并登记能恢复多光标的撤销快照
+    @discardableResult
+    func performClipboardCommand(_ kind: ClipboardCommandKind) -> Bool {
+        guard let textView else {
+            return false
+        }
+
+        // 以 STTextView 当前内容为准，避开原生编辑通知与 SwiftUI 状态之间的异步同步延迟
+        let source = textView.text ?? text
+        let current = currentSelections(from: textView)
+
+        switch kind {
+        case .copy:
+            ClipboardCommands.writeToPasteboard(TextEditingEngine.extractSelectedText(in: source, selections: current))
+            lastActionTitle = clipboardStatusTitle(kind: kind, in: source, selections: current)
+
+        case .cut:
+            let outcome = TextEditingEngine.cutSelections(in: source, selections: current)
+            ClipboardCommands.writeToPasteboard(outcome.clipboardText)
+
+            // 空文档或折叠光标位于末行末尾时可能无实际改动，此时不污染撤销栈
+            let unchanged = outcome.result.text == source && outcome.result.selections == current
+            if !unchanged {
+                applyClipboardEdit(
+                    newText: outcome.result.text,
+                    newSelections: outcome.result.selections,
+                    previous: ClipboardSnapshot(text: source, selections: current),
+                    on: textView
+                )
+            }
+            lastActionTitle = clipboardStatusTitle(kind: kind, in: source, selections: current)
+        }
+
+        return true
+    }
+
+    // 状态栏提示：无选区时列出受影响的整行行号，有选区时只说明选区级行为
+    private func clipboardStatusTitle(kind: ClipboardCommandKind, in text: String, selections: [SelectionRange]) -> String {
+        guard selections.allSatisfy({ $0.isCollapsed }) else {
+            return "\(kind.statusPrefix)选区"
+        }
+
+        let lines = TextEditingEngine.selectedLineNumbers(in: text, selections: selections)
+        let lineText = lines.map { "L\($0 + 1)" }.joined(separator: ", ")
+        return "\(kind.statusPrefix)整行 \(lineText)"
+    }
+
+    // 写入剪切结果：直接赋值 text 跳过原生 undo 登记，再由自建快照保证 ⌘Z 同时恢复文本与多光标
+    private func applyClipboardEdit(
+        newText: String,
+        newSelections: [SelectionRange],
+        previous: ClipboardSnapshot,
+        on textView: STTextView
+    ) {
+        // 先结束可能仍在进行的连续输入撤销组，保证本次剪切单独成为一个可撤销步骤
+        textView.breakUndoCoalescing()
+
+        let written = writeTextWithoutUndo(newText, selections: newSelections, on: textView)
+        registerSnapshotUndo(
+            target: previous,
+            inverse: ClipboardSnapshot(text: newText, selections: written),
+            actionName: ClipboardCommandKind.cut.undoActionName
+        )
+    }
+
+    // 直接替换全文（STTextView 的 text setter 内部禁用 undo 登记），随后写回多光标并刷新装饰
+    private func writeTextWithoutUndo(
+        _ newText: String,
+        selections newSelections: [SelectionRange],
+        on textView: STTextView
+    ) -> [SelectionRange] {
+        isProgrammaticUpdate = true
+        defer { isProgrammaticUpdate = false }
+
+        textView.text = newText
+        text = textView.text ?? newText
+        reparseAndRefreshSyntax()
+
+        let normalized = TextEditingEngine.normalizeSelections(newSelections, limit: (text as NSString).length)
+        selections = normalized
+        IdeaEditorView.applySelections(normalized, to: textView)
+        refreshSelectionAndDecorations(in: textView, syncSelectionsFromView: false)
+        return normalized
+    }
+
+    // 登记一对互逆快照：撤销回到 target，重做回到 inverse
+    private func registerSnapshotUndo(target: ClipboardSnapshot, inverse: ClipboardSnapshot, actionName: String) {
+        guard let undoManager = textView?.undoManager else {
+            return
+        }
+
+        // STTextView 的 CoalescingUndoManager 关闭了按事件自动分组，必须自建一个组才能登记撤销
+        undoManager.beginUndoGrouping()
+        undoManager.registerUndo(withTarget: self) { state in
+            MainActor.assumeIsolated {
+                state.restore(snapshot: target, inverse: inverse, actionName: actionName)
+            }
+        }
+        undoManager.setActionName(actionName)
+        undoManager.endUndoGrouping()
+    }
+
+    // 撤销/重做共用入口：先登记反向快照（进入 redo 栈），再恢复文本与多光标
+    private func restore(snapshot: ClipboardSnapshot, inverse: ClipboardSnapshot, actionName: String) {
+        guard let textView else {
+            return
+        }
+
+        registerSnapshotUndo(target: inverse, inverse: snapshot, actionName: actionName)
+        _ = writeTextWithoutUndo(snapshot.text, selections: snapshot.selections, on: textView)
+    }
+
     // MARK: - 浮层关闭与 GotoLine / Outline 跳转控制
 
     func closeActiveOverlay() {

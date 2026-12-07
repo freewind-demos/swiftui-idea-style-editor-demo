@@ -89,7 +89,20 @@ struct ShortcutMonitorView: NSViewRepresentable {
             return true
         }
 
-        // 5. 未被自定义命令占用的 Cmd+, 默认打开快捷键设置面板
+        // 5. IDEA 风格 ⌘C / ⌘X：STTextView 的 copy/cut 在无选区时被 validateUserInterfaceItem 判为禁用，
+        //    因此在 responder 链与菜单 performKeyEquivalent 之前直接接管，保证折叠光标也能写系统剪贴板
+        if let clipboardKind = ClipboardCommands.kind(for: event) {
+            guard let textView = editorState.textView,
+                  textView.window?.firstResponder === textView,
+                  !textView.hasMarkedText()
+            else {
+                return false
+            }
+
+            return editorState.performClipboardCommand(clipboardKind)
+        }
+
+        // 6. 未被自定义命令占用的 Cmd+, 默认打开快捷键设置面板
         if event.keyCode == UInt16(kVK_ANSI_Comma), mods == [.command] {
             editorState.isKeymapSheetPresented = true
             return true
